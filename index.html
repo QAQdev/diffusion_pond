@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DiffusionPOND — Scalable and Online Reinforcement Learning for Few-step Diffusion Models</title>
+  <meta name="description" content="DiffusionPOND: Teacher-free, black-box online reinforcement learning for few-step diffusion and flow models via positive–negative distribution matching.">
+  <link rel="canonical" href="https://zhenglin-cheng.com/diffusion_pond/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://zhenglin-cheng.com/diffusion_pond/">
+  <meta property="og:title" content="DiffusionPOND — Scalable and Online Reinforcement Learning for Few-step Diffusion Models">
+  <meta property="og:description" content="Teacher-free, black-box online reinforcement learning for few-step diffusion and flow models via positive–negative distribution matching.">
+  <meta property="og:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DiffusionPOND — Scalable and Online RL for Few-step Diffusion Models">
+  <meta name="twitter:description" content="No pretrained teacher, no reward gradients, no policy likelihoods — one positive–negative distribution-matching loss directly on few-step generators.">
+  <meta name="twitter:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.png">
+
+  <!-- Single unified sans family (Inter) + JetBrains Mono strictly for code & BibTeX -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png?v=20261202zs">
+  <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261202zs">
+  <link rel="stylesheet" href="styles.css?v=20261202zw">
+</head>
+<body>
+
+  <!-- Mobile / Tablet Floating Top Capsule (< 1180px only) -->
+  <header class="mobile-nav-wrap" id="mobileNav" data-theme="light" aria-label="Mobile Navigation">
+    <nav class="mobile-nav">
+      <a class="mobile-nav__link is-active" href="#overview">Abstract</a>
+      <a class="mobile-nav__link" href="#motivation">Motivation</a>
+      <a class="mobile-nav__link" href="#method">Method</a>
+      <a class="mobile-nav__link" href="#demos">Visual &amp; Audio Demos</a>
+      <a class="mobile-nav__link" href="#benchmarks">Quantitative Results</a>
+      <a class="mobile-nav__link" href="#ablations">Ablations</a>
+      <a class="mobile-nav__link" href="#citation">Citation</a>
+    </nav>
+  </header>
+
+  <!-- Minimal Inline Top Header at y = 0 -->
+  <div class="top-header" id="top">
+    <div class="top-header__inner">
+      <a class="top-brand" href="#top">
+        <img class="brand-logo" src="assets/img/carrot_stick_clean.png" alt="" aria-hidden="true">
+        <span>DiffusionPOND</span>
+      </a>
+      <nav class="top-nav" aria-label="Page sections">
+        <a href="#motivation">Motivation</a>
+        <a href="#method">Method</a>
+        <a href="#demos">Visual &amp; Audio Demos</a>
+        <a href="#benchmarks">Quantitative Results</a>
+        <a href="#ablations">Ablations</a>
+        <a href="#citation">Citation</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Frosted Glass Floating Left Sidebar (Fades in cleanly below Hero Cinema Wall) -->
+  <aside class="side-nav" id="sideNav" data-theme="light" aria-label="Section Navigation">
+    <div class="side-nav__head">
+      <a class="side-nav__brand" href="#top">
+        <img class="brand-logo brand-logo--sm" src="assets/img/carrot_stick_clean.png" alt="" aria-hidden="true">
+        <span>DiffusionPOND</span>
+      </a>
+      <span class="side-nav__pct" id="sideNavPct">0%</span>
+    </div>
+    <div class="side-nav__bar" aria-hidden="true"><div class="side-nav__bar-fill" id="sideNavProgress"></div></div>
+    <nav>
+      <ul class="side-nav__list">
+        <li><a class="side-nav__link is-active" href="#overview" data-side-target="overview">Abstract</a></li>
+        <li><a class="side-nav__link" href="#motivation" data-side-target="motivation">Motivation</a></li>
+        <li>
+          <a class="side-nav__link" href="#method" data-side-target="method">Method</a>
+          <ul class="side-nav__sublist">
+            <li><a class="side-nav__sublink" href="#method-lab" data-side-sub="method-lab">2D Policy Dynamics</a></li>
+          </ul>
+        </li>
+        <li>
+          <a class="side-nav__link" href="#demos" data-side-target="demos">Visual &amp; Audio Demos</a>
+          <ul class="side-nav__sublist">
+            <li><a class="side-nav__sublink" href="#demo-14b" data-side-sub="demo-14b">Wan2.1-T2V-14B</a></li>
+            <li><a class="side-nav__sublink" href="#demo-13b" data-side-sub="demo-13b">Wan2.1-T2V-1.3B</a></li>
+            <li><a class="side-nav__sublink" href="#demo-h3" data-side-sub="demo-h3">MiniMax-H3-33B</a></li>
+          </ul>
+        </li>
+        <li><a class="side-nav__link" href="#benchmarks" data-side-target="benchmarks">Quantitative Results</a></li>
+        <li><a class="side-nav__link" href="#ablations" data-side-target="ablations">Ablations</a></li>
+        <li><a class="side-nav__link" href="#citation" data-side-target="citation">Citation</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main>
+
+    <!-- ====================================================================
+         HERO — Centered Title + Full-Bleed Widescreen Cinema Video Showcase Wall
+         ==================================================================== -->
+    <section class="band--hero" id="overview" data-nav-theme="light">
+      <div class="hero-head">
+        <div class="hero-title-row">
+          <h1 class="h1">DiffusionPOND</h1>
+          <img
+            class="hero-mascot"
+            src="assets/img/carrot_stick_clean.png"
+            width="348"
+            height="280"
+            alt="DiffusionPOND carrot-on-a-stick emblem"
+          >
+        </div>
+        <p class="h1-sub">Scalable and Online Reinforcement Learning for Few-step Diffusion Models</p>
+
+        <div class="hero-authors" aria-label="Authors">
+          <span>Zhenglin Cheng<sup>1,2,3,4</sup></span>
+          <span>Peng Sun<sup>1,3,4</sup></span>
+          <span>Jun Xie<sup>1,2,3,4</sup></span>
+          <span>Jiacheng Liu<sup>5</sup></span>
+          <span>Jiaming Liu<sup>4,*</sup></span>
+          <span>Jiaqi Wang<sup>2</sup></span>
+          <span>Tao Lin<sup>3,&dagger;</sup></span>
+        </div>
+        <div class="hero-affils" aria-label="Affiliations">
+          <span><sup>1</sup>Zhejiang University</span>
+          <span><sup>2</sup>SII</span>
+          <span><sup>3</sup>Westlake University</span>
+          <span><sup>4</sup>Tencent</span>
+          <span><sup>5</sup>MBZUAI</span>
+        </div>
+
+        <div class="hero-actions">
+          <a class="btn btn--resource" href="#citation" title="arXiv Paper (link coming soon)">
+            <img class="btn__ico btn__ico--arxiv" src="assets/img/logos/arxiv.svg" width="16" height="16" alt="" aria-hidden="true">
+            <span>arXiv Paper</span>
+          </a>
+          <a class="btn btn--resource" href="#citation" title="HF Paper (link coming soon)">
+            <img class="btn__ico btn__ico--hf" src="assets/img/logos/huggingface.svg" width="18" height="17" alt="" aria-hidden="true">
+            <span>HF Paper</span>
+          </a>
+          <a class="btn btn--resource" href="https://github.com/Tencent-TEXCH/DiffusionPOND" target="_blank" rel="noopener noreferrer" title="GitHub Repository">
+            <img class="btn__ico btn__ico--gh" src="assets/img/logos/github.svg" width="16" height="16" alt="" aria-hidden="true">
+            <span>Code</span>
+          </a>
+          <a class="btn btn--resource" href="https://huggingface.co/Tencent-TEXCH/DiffusionPOND" target="_blank" rel="noopener noreferrer" title="Hugging Face Models">
+            <img class="btn__ico btn__ico--hf" src="assets/img/logos/huggingface.svg" width="18" height="17" alt="" aria-hidden="true">
+            <span>Models</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- FULL-BLEED WIDESCREEN CINEMA VIDEO SHOWCASE WALL -->
+      <div class="cinema-wall" id="cinemaWall">
+        <div class="cinema-wall__inner">
+          <div class="cinema-grid">
+            <!-- Left Giant 16:9 Feature Cinema Stage (Default: 3:33 PR Film; Click any right tile for Split Compare) -->
+            <div class="cinema-main is-promo-mode" id="cinemaMain" aria-label="Featured DiffusionPOND 3:33 film and rollout showcase">
+              <!-- Layer A: 3:33 Narrated Overview Film (Default Primary Stage) -->
+              <div class="cinema-promo-stage" id="cinemaPromoStage">
+                <video id="cinemaPromoVid" playsinline preload="metadata" poster="assets/img/promo_poster_blueprint_v2.png">
+                  <source src="assets/video/promo_blueprint_v2.mp4" type="video/mp4">
+                </video>
+                <div class="cinema-promo-cover" id="cinemaPromoCover" role="button" tabindex="0" aria-label="Play 3:33 DiffusionPOND overview film">
+                  <span class="cinema-promo-cta">
+                    <span class="cinema-promo-cta__icon" aria-hidden="true">
+                      <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5-9-5.5z"/></svg>
+                    </span>
+                    Play
+                  </span>
+                </div>
+              </div>
+
+              <!-- Layer B: Featured Generated Clip + Draggable Split Compare -->
+              <div class="cinema-clip-stage" id="cinemaClipStage">
+                <video id="cinemaBeforeVid" loop muted playsinline preload="none" poster="assets/video/wan14b/scene1_rcm.jpg"></video>
+                <video id="cinemaAfterVid" class="cinema-main__after" loop muted playsinline preload="none" poster="assets/video/wan14b/scene1_ours.jpg"></video>
+
+                <span class="split-edge-label split-edge-label--before" id="cinemaBeforeLabel">rCM Init · 4 steps</span>
+                <span class="split-edge-label split-edge-label--after" id="cinemaAfterLabel">DiffusionPOND · 4 steps</span>
+
+                <div class="split-divider" id="cinemaDivider">
+                  <div class="split-knob" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="cinema-gradient"></div>
+                <div class="cinema-caption-overlay">
+                  <div>
+                    <div class="cinema-caption-overlay__title" id="cinemaTitle">Wan2.1-T2V-14B · Tokyo Night Street</div>
+                    <div class="cinema-caption-overlay__sub" id="cinemaSub">720p in 4 steps · +20.1% Gemini quality over rCM (+10.9% vs 50-step base)</div>
+                  </div>
+                  <div class="cinema-overlay-actions">
+                    <button type="button" class="cinema-compare-toggle" id="cinemaCompareBtn" aria-pressed="false">Compare vs rCM</button>
+                    <button type="button" class="cinema-compare-toggle cinema-back-btn" id="cinemaBackPromoBtn">← 3:33 Film</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Dual-Column Infinite Auto-Scrolling Rollout Feed -->
+            <div class="cinema-feed" aria-label="Dual-column auto-scrolling rollout feed">
+              <div class="cinema-feed__shell" id="cinemaFeedShell">
+                <div class="cinema-feed__cols">
+                  <!-- Column 1: Glides smoothly upward -->
+                  <div class="cinema-feed__col">
+                    <div class="cinema-feed__track">
+                      <button type="button" class="mosaic-tile" data-cinema-key="tokyo">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene1_ours.jpg" data-src="assets/video/wan14b/scene1_ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-14B · Tokyo Night Street</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="candle">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene0_ours.jpg" data-src="assets/video/wan14b/scene0_ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-14B · Candle Monster</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="rio">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene2_ours.jpg" data-src="assets/video/wan14b/scene2_ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-14B · Rio Astronaut</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="spring">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/05-spring-painting/ours.jpg" data-src="assets/video/wan13b/05-spring-painting/ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-1.3B · Spring Painting</span>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Column 2: Glides smoothly downward -->
+                  <div class="cinema-feed__col">
+                    <div class="cinema-feed__track">
+                      <button type="button" class="mosaic-tile" data-cinema-key="h3">
+                        <video loop muted playsinline preload="none" poster="assets/video/h3/ours.jpg" data-src="assets/video/h3/ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">MiniMax-H3 33B · Autumn Kayak</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="cat">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/11-garden-cat/ours.jpg" data-src="assets/video/wan13b/11-garden-cat/ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-1.3B · Garden Cat</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="horse">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/10-desert-horse/ours.jpg" data-src="assets/video/wan13b/10-desert-horse/ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-1.3B · Desert Horse</span>
+                        </div>
+                      </button>
+
+                      <button type="button" class="mosaic-tile" data-cinema-key="skating">
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/14-speed-skating/ours.jpg" data-src="assets/video/wan13b/14-speed-skating/ours.mp4"></video>
+                        <div class="mosaic-tile__grad"></div>
+                        <div class="mosaic-tile__info">
+                          <span class="mosaic-tile__title">Wan2.1-1.3B · Speed Skating</span>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="cinema-feed__fade-top" aria-hidden="true"></div>
+                <div class="cinema-feed__fade-bot" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cinema-foot">
+            <div class="cinema-foot__actions">
+              <button type="button" class="cinema-link" id="cinemaResetPromo" style="display:none;">← Back to 3:33 Film</button>
+              <button type="button" class="cinema-link" data-open-film>Theater View</button>
+              <a class="cinema-link" href="#demos">All Side-by-Side Demos ↓</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Abstract (Inside Centered 860px Academic Grid) -->
+      <div class="swiss-grid hero-summary">
+        <div class="col-main">
+          <div class="abstract-block">
+            <div class="abstract-head">
+              <p class="eyebrow">Abstract</p>
+              <h2 class="abstract-lead">
+                What if online RL for few-step diffusion needed <span class="abstract-lead__accent">only its own rollouts</span>?
+              </h2>
+              <div class="abstract-no-row" aria-label="Eliminated dependencies">
+                <span class="abstract-chip abstract-chip--no">No pretrained teacher</span>
+                <span class="abstract-chip abstract-chip--no">No reward gradients</span>
+                <span class="abstract-chip abstract-chip--no">No policy likelihoods</span>
+                <span class="abstract-chip abstract-chip--yes">One distribution-matching loss</span>
+              </div>
+            </div>
+
+            <!-- Push-Pull Co-Evolution Glance -->
+            <div class="pond-glance" aria-label="DiffusionPOND positive-negative distribution matching loop">
+              <div class="pond-glance__top">
+                <span class="pond-glance__eyebrow">
+                  <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+                    <path d="M11.6 7A4.6 4.6 0 1 1 9.5 3.1M11.6 2.6v2.7H8.9" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Self-evolving loop via EMA <span class="math"><span class="gr">π</span><sub><span class="ov"><span class="gr">θ</span></span></sub></span>
+                </span>
+                <span class="pond-glance__eq-pill">
+                  <span class="math"><span class="op">min</span><sub><span class="gr">θ</span></sub> <span class="op">KL</span>(<span class="gr">π</span><sub><span class="op">mix</span>,<span class="it">t</span></sub> &#x2016; <span class="gr">π</span><sup>+</sup><sub><span class="it">t</span></sub>)</span>
+                </span>
+              </div>
+
+              <div class="pond-glance__flow">
+                <div class="glance-node glance-node--neg">
+                  <span class="glance-node__tag">Bottom-<span class="math"><span class="it">k</span></span> rollouts</span>
+                  <span class="glance-node__sym"><span class="math"><span class="gr">π</span><sup>−</sup></span></span>
+                  <span class="glance-node__sub">Low-reward failures</span>
+                </div>
+
+                <div class="glance-arrow glance-arrow--push" aria-hidden="true">
+                  <span class="glance-arrow__label">Push away</span>
+                  <svg viewBox="0 0 58 14" width="58" height="14" preserveAspectRatio="none">
+                    <line x1="2" y1="7" x2="49" y2="7" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+                    <path d="M45 3.2L52.5 7 45 10.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+
+                <div class="glance-node glance-node--on">
+                  <span class="glance-node__tag">Online few-step policy</span>
+                  <span class="glance-node__sym"><span class="math"><span class="gr">π</span><sub><span class="gr">θ</span></sub></span></span>
+                  <span class="glance-node__sub">4–6 step generator</span>
+                </div>
+
+                <div class="glance-arrow glance-arrow--pull" aria-hidden="true">
+                  <span class="glance-arrow__label">Pull toward</span>
+                  <svg viewBox="0 0 58 14" width="58" height="14" preserveAspectRatio="none">
+                    <line x1="2" y1="7" x2="49" y2="7" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M45 3.2L52.5 7 45 10.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+
+                <div class="glance-node glance-node--pos">
+                  <span class="glance-node__tag">Top-<span class="math"><span class="it">k</span></span> EMA rollouts</span>
+                  <span class="glance-node__sym"><span class="math"><span class="gr">π</span><sup>+</sup></span></span>
+                  <span class="glance-node__sub">Self-moving target</span>
+                </div>
+              </div>
+
+              <div class="pond-glance__foot">
+                <p class="pond-glance__note">
+                  <strong>Carrot on a stick:</strong> One reverse-KL update matches <span class="math">(1 − <span class="gr">ρ</span>)<span class="gr">π</span><sub><span class="gr">θ</span></sub> + <span class="gr">ρπ</span><sup>−</sup></span> to <span class="math"><span class="gr">π</span><sup>+</sup></span>, pulling <span class="math"><span class="gr">π</span><sub><span class="gr">θ</span></sub></span> toward winners while pushing it off failure modes.
+                </p>
+                <a class="pond-glance__link" href="#method-lab">Watch 2D dynamics ↓</a>
+              </div>
+            </div>
+
+            <p class="prose abstract-prose">
+              Reinforcement learning directly on few-step generators reduces rollout cost and avoids the reward degradation incurred when multi-step RL is followed by distillation.
+              Existing few-step RL methods still rely on pretrained teachers, composite training objectives, reward gradients or learned proxies, or explicit policy likelihoods.
+              We introduce <strong>DiffusionPOND</strong>, an online RL framework based solely on distribution matching over rollouts from the evolving policy.
+              Using black-box rewards, DiffusionPOND ranks rollouts into positive and negative distributions and matches a mixture of the online and negative distributions to the positive target, pulling the generator toward high-reward outputs while pushing it away from low-reward ones.
+            </p>
+
+            <div class="abstract-pillars">
+              <div class="abstract-pillar">
+                <div class="abstract-pillar__top">
+                  <span class="abstract-pillar__num">01</span>
+                  <span class="abstract-pillar__title">Teacher-free single objective</span>
+                </div>
+                <p class="abstract-pillar__body">
+                  Eliminates pretrained teachers, reward gradients, policy likelihoods, and composite losses with one positive–negative KL update.
+                </p>
+              </div>
+
+              <div class="abstract-pillar">
+                <div class="abstract-pillar__top">
+                  <span class="abstract-pillar__num">02</span>
+                  <span class="abstract-pillar__title">Attraction–contrast dynamics</span>
+                </div>
+                <p class="abstract-pillar__body">
+                  Mixture reverse-KL decomposes cleanly into online-to-positive attraction and positive–negative contrast, governed by <span class="math"><span class="gr">ρ</span></span> and EMA decay <span class="math"><span class="gr">β</span></span>.
+                </p>
+              </div>
+
+              <div class="abstract-pillar">
+                <div class="abstract-pillar__top">
+                  <span class="abstract-pillar__num">03</span>
+                  <span class="abstract-pillar__title">Broad empirical scaling</span>
+                </div>
+                <p class="abstract-pillar__body">
+                  Validates on 4-step image RL, 1.3B &amp; 14B video, rCM / AnyFlow / SMD generators, 33B joint audio–video, and Stage 2 autoregressive video.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         01 MOTIVATION (Warm Ivory Editorial Band)
+         ==================================================================== -->
+    <section class="band band--ivory" id="motivation" data-nav-theme="light">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">01</span>Motivation</p>
+          <h2 class="h2">Why <span class="h2-accent">direct few-step RL</span> demands a clean paradigm</h2>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <div class="spec-row__meta">
+                <span class="spec-row__num">01</span>
+              </div>
+              <div>
+                <h3 class="spec-row__title">Reinforce the deployed few-step generator directly.</h3>
+                <p class="spec-row__body">
+                  Multi-step diffusion RL methods such as DDPO, Flow-GRPO, and DiffusionNFT spend dozens of denoising steps on every rollout, inflating compute before training even scales. Distilling a reinforced multi-step model afterward adds a second stage that erodes hard-earned rewards. Optimizing the few-step generator directly slashes rollout cost and locks in every reward gain with zero post-RL distillation loss.
+                </p>
+                <p class="spec-row__figures">
+                  RL → Distill: <span class="neg">−9.1% ImageReward</span> (1.422 → 1.293) &nbsp;·&nbsp;
+                  Distill → DiffusionPOND: <span class="pos">+156%</span> (0.526 → 1.346) &nbsp;·&nbsp;
+                  Rollouts: 4 vs 16–50 steps
+                </p>
+              </div>
+            </div>
+
+            <div class="spec-row">
+              <div class="spec-row__meta">
+                <span class="spec-row__num">02</span>
+              </div>
+              <div>
+                <h3 class="spec-row__title">Multi-step flow RL breaks on distilled few-step jumps.</h3>
+                <p class="spec-row__body">
+                  Objectives such as Flow-GRPO and DiffusionNFT assume the network predicts an instantaneous velocity field <span class="math"><span class="vec">v</span>(<span class="vec">x</span><sub><span class="it">t</span></sub>, <span class="it">t</span>)</span> along a continuous probability-flow ODE, whereas a distilled generator executes direct multi-step jumps. Forcing velocity-field updates disrupts the distilled mapping and destabilizes optimization unless distillation is locked to velocity-preserving losses such as MeanFlow, shutting out generators distilled with DMD and other paradigms.
+                </p>
+              </div>
+            </div>
+
+            <div class="spec-row">
+              <div class="spec-row__meta">
+                <span class="spec-row__num">03</span>
+              </div>
+              <div>
+                <h3 class="spec-row__title">Drop teachers, reward gradients, and policy likelihoods altogether.</h3>
+                <p class="spec-row__body">
+                  To work around this mismatch, existing few-step RL methods stitch together heavy external machinery: a <strong>fixed pretrained teacher</strong> that holds progress back once reward climbs (DMDR, TDM-R1, RTDMD, DIDR), <strong>reward or proxy backpropagation</strong> that excludes arbitrary black-box judges (ReFL, LaSRO, TDM-R1), or <strong>explicit policy likelihoods and density ratios</strong> across noisy transitions (RLCM, PSO, FestDPO, SubGRPO). DiffusionPOND eliminates all three with one teacher-free distribution-matching update over the policy's own reward-ranked rollouts.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="three-col-strip">
+            <div class="strip-item">
+              <span class="strip-item__idx">Eliminated 01</span>
+              <span class="strip-item__title">No Reward Gradients</span>
+              <p class="strip-item__desc">Works natively with arbitrary black-box judges, VLM verifiers, OCR engines, and audio–video evaluators.</p>
+            </div>
+            <div class="strip-item">
+              <span class="strip-item__idx">Eliminated 02</span>
+              <span class="strip-item__title">No Policy Likelihoods</span>
+              <p class="strip-item__desc">No Gaussian transition assumptions, no omitted deterministic final jump, and no approximate density ratios.</p>
+            </div>
+            <div class="strip-item">
+              <span class="strip-item__idx">Eliminated 03</span>
+              <span class="strip-item__title">No Fixed Teacher</span>
+              <p class="strip-item__desc">Self-evolving positive and negative targets built from EMA rollouts move ahead continuously as the policy improves.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         02 METHOD (Warm Ivory Editorial Band + Interactive 2D Lab)
+         ==================================================================== -->
+    <section class="band band--ivory" id="method" data-nav-theme="light">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">02</span>Method</p>
+          <h2 class="h2">Online RL as <span class="h2-accent">positive–negative distribution transport</span></h2>
+          <p class="prose" style="margin-top: 16px;">
+            DiffusionPOND formulates online RL as iterative distribution transport directly on the few-step generator <span class="math"><span class="vec">x</span><sub>0</sub> = <span class="it">G</span><sub><span class="gr">θ</span></sub>(<span class="vec">z</span>, <span class="vec">c</span>)</span>.
+            In each round, an EMA reference policy <span class="math"><span class="it">G</span><sub><span class="ov"><span class="gr">θ</span></span></sub></span> rolls out <span class="math"><span class="it">N</span></span> candidates per prompt and ranks them with scalar black-box rewards to form an evolving positive target <span class="math"><span class="gr">π</span><sup>+</sup></span> and negative distribution <span class="math"><span class="gr">π</span><sup>−</sup></span>.
+            Two auxiliary velocity critics track the noisy scores of <span class="math"><span class="gr">π</span><sup>+</sup></span> and the online–negative mixture <span class="math"><span class="gr">π</span><sub><span class="op">mix</span></sub> = (1 − <span class="gr">ρ</span>)<span class="gr">π</span><sub><span class="gr">θ</span></sub> + <span class="gr">ρπ</span><sup>−</sup></span>.
+            Minimizing <span class="math"><span class="op">KL</span>(<span class="gr">π</span><sub><span class="op">mix</span>,<span class="it">t</span></sub> &#x2016; <span class="gr">π</span><sup>+</sup><sub><span class="it">t</span></sub>)</span> then drives a single generator update that pulls <span class="math"><span class="gr">π</span><sub><span class="gr">θ</span></sub></span> toward high-reward regions while pushing it away from low-reward modes.
+          </p>
+
+          <figure class="method-figure">
+            <div class="method-figure__frame">
+              <img src="assets/img/pond_method.png" alt="DiffusionPOND positive-negative distribution matching overview showing EMA reference rollouts, black-box reward ranking, matchable distributions, and attraction-contrast score decomposition.">
+            </div>
+            <figcaption class="caption">
+              <strong>Figure 1. DiffusionPOND: positive–negative distribution matching.</strong> Black-box rewards rank evolving EMA rollouts into positive (<span class="math"><span class="gr">π</span><sup>+</sup></span>) and negative (<span class="math"><span class="gr">π</span><sup>−</sup></span>) distributions, and dual score critics match the online–negative mixture (<span class="math"><span class="gr">π</span><sub><span class="op">mix</span></sub></span>) to the positive target for combined attraction and contrast.
+            </figcaption>
+          </figure>
+
+          <div class="three-col-strip">
+            <div class="strip-item">
+              <span class="strip-item__idx">Step 01</span>
+              <span class="strip-item__title">Rollout &amp; Black-Box Ranking</span>
+              <p class="strip-item__desc">Reference policy <span class="math"><span class="it">G</span><sub><span class="ov"><span class="gr">θ</span></span></sub></span> samples <span class="math"><span class="it">N</span></span> few-step candidates per prompt, and scalar black-box rewards select Top-<span class="math"><span class="it">k</span></span> outputs for <span class="math"><span class="gr">π</span><sup>+</sup></span> and Bottom-<span class="math"><span class="it">k</span></span> outputs for <span class="math"><span class="gr">π</span><sup>−</sup></span>.</p>
+            </div>
+            <div class="strip-item">
+              <span class="strip-item__idx">Step 02</span>
+              <span class="strip-item__title">Dual Score Critics (4:1)</span>
+              <p class="strip-item__desc">Two auxiliary critics fit <span class="math"><span class="gr">π</span><sup>+</sup></span> and <span class="math"><span class="gr">π</span><sub><span class="op">mix</span></sub></span> via standard flow matching on detached outputs, taking four critic steps per generator update to stay calibrated.</p>
+            </div>
+            <div class="strip-item">
+              <span class="strip-item__idx">Step 03</span>
+              <span class="strip-item__title">Mixture KL Update &amp; EMA</span>
+              <p class="strip-item__desc">Replay online <span class="math"><span class="vec">x</span><sub>0</sub></span> at random schedule steps, update <span class="math"><span class="it">G</span><sub><span class="gr">θ</span></sub></span> along <span class="math"><span class="vec">v</span><sub><span class="gr">φ</span><sub><span class="op">mix</span></sub></sub> − <span class="vec">v</span><sub><span class="gr">φ</span><sub>+</sub></sub></span>, and smoothly advance the reference via EMA (<span class="math"><span class="gr">β</span> = 0.99</span>).</p>
+            </div>
+          </div>
+
+          <!-- Interactive 2D Policy Dynamics Explorer -->
+          <div class="pond-lab" id="method-lab">
+            <div class="pond-lab__header">
+              <div class="pond-lab__head-top">
+                <h3 class="h3">2D Policy Dynamics</h3>
+              </div>
+
+              <div class="lab-folder-rail">
+                <div class="lab-modes" id="labModeTabs" role="tablist" aria-label="2D dynamics exploration mode">
+                  <button type="button" class="lab-mode is-active" data-mode="coevo" role="tab" aria-selected="true">
+                    <svg class="lab-folder-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="ico-closed" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H13a1.25 1.25 0 0 1 1.25 1.25v6.1A1.25 1.25 0 0 1 13 13H3a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"/>
+                      <path class="ico-open" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H12.5A1.25 1.25 0 0 1 13.75 5.65v.85H3.15a1.1 1.1 0 0 0-1.06.8L1.75 8.5v-4.25Zm1.4 2.25h10.88a.85.85 0 0 1 .82 1.08l-1.18 4.4A1.25 1.25 0 0 1 12.46 13H3a1.25 1.25 0 0 1-1.2-1.58l1.07-4.02a1.1 1.1 0 0 1 .28-.9Z"/>
+                    </svg>
+                    <span class="lab-mode__num">01</span>
+                    <span>Co-Evolution</span>
+                  </button>
+                  <button type="button" class="lab-mode" data-mode="anatomy" role="tab" aria-selected="false">
+                    <svg class="lab-folder-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="ico-closed" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H13a1.25 1.25 0 0 1 1.25 1.25v6.1A1.25 1.25 0 0 1 13 13H3a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"/>
+                      <path class="ico-open" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H12.5A1.25 1.25 0 0 1 13.75 5.65v.85H3.15a1.1 1.1 0 0 0-1.06.8L1.75 8.5v-4.25Zm1.4 2.25h10.88a.85.85 0 0 1 .82 1.08l-1.18 4.4A1.25 1.25 0 0 1 12.46 13H3a1.25 1.25 0 0 1-1.2-1.58l1.07-4.02a1.1 1.1 0 0 1 .28-.9Z"/>
+                    </svg>
+                    <span class="lab-mode__num">02</span>
+                    <span>Score Field</span>
+                  </button>
+                  <button type="button" class="lab-mode" data-mode="rho" role="tab" aria-selected="false">
+                    <svg class="lab-folder-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="ico-closed" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H13a1.25 1.25 0 0 1 1.25 1.25v6.1A1.25 1.25 0 0 1 13 13H3a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"/>
+                      <path class="ico-open" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H12.5A1.25 1.25 0 0 1 13.75 5.65v.85H3.15a1.1 1.1 0 0 0-1.06.8L1.75 8.5v-4.25Zm1.4 2.25h10.88a.85.85 0 0 1 .82 1.08l-1.18 4.4A1.25 1.25 0 0 1 12.46 13H3a1.25 1.25 0 0 1-1.2-1.58l1.07-4.02a1.1 1.1 0 0 1 .28-.9Z"/>
+                    </svg>
+                    <span class="lab-mode__num">03</span>
+                    <span>Compare <span class="math"><span class="gr">ρ</span></span></span>
+                  </button>
+                  <button type="button" class="lab-mode" data-mode="beta" role="tab" aria-selected="false">
+                    <svg class="lab-folder-ico" viewBox="0 0 16 16" aria-hidden="true">
+                      <path class="ico-closed" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H13a1.25 1.25 0 0 1 1.25 1.25v6.1A1.25 1.25 0 0 1 13 13H3a1.25 1.25 0 0 1-1.25-1.25v-7.5Z"/>
+                      <path class="ico-open" d="M1.75 4.25A1.25 1.25 0 0 1 3 3h3.1c.38 0 .74.18.97.48l.68.92H12.5A1.25 1.25 0 0 1 13.75 5.65v.85H3.15a1.1 1.1 0 0 0-1.06.8L1.75 8.5v-4.25Zm1.4 2.25h10.88a.85.85 0 0 1 .82 1.08l-1.18 4.4A1.25 1.25 0 0 1 12.46 13H3a1.25 1.25 0 0 1-1.2-1.58l1.07-4.02a1.1 1.1 0 0 1 .28-.9Z"/>
+                    </svg>
+                    <span class="lab-mode__num">04</span>
+                    <span>EMA <span class="math"><span class="gr">β</span></span></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pond-lab__head-bar">
+                <div class="lab-datasets" id="labDatasetTabs" role="tablist" aria-label="2D manifold dataset">
+                  <button type="button" class="lab-ds is-active" data-ds="eight_gaussians" role="tab" aria-selected="true">8-Gaussians</button>
+                  <button type="button" class="lab-ds" data-ds="two_moons" role="tab" aria-selected="false">Two Moons</button>
+                  <button type="button" class="lab-ds" data-ds="concentric_rings" role="tab" aria-selected="false">Concentric Rings</button>
+                  <button type="button" class="lab-ds" data-ds="swiss_roll" role="tab" aria-selected="false">Swiss Roll</button>
+                </div>
+                <div class="pond-lab__actions" id="labPlaybackActions">
+                  <span class="lab-step-badge" id="labStepBadge">
+                    <i class="lab-live-dot" id="labLiveDot" aria-hidden="true"></i>
+                    <span id="labStepBadgeText">Update 000 / 300</span>
+                  </span>
+                  <div class="lab-transport" id="labTransport">
+                    <button type="button" class="lab-play-btn is-playing" id="labPlayBtn" aria-label="Pause animation">
+                      <svg class="lab-play-btn__ico" viewBox="0 0 12 12" aria-hidden="true">
+                        <path class="ico-play" d="M3.1 2.15a.65.65 0 0 1 .98-.56l6.15 3.85a.65.65 0 0 1 0 1.12l-6.15 3.85a.65.65 0 0 1-.98-.56v-7.7Z"/>
+                        <g class="ico-pause">
+                          <rect x="2.4" y="2" width="2.4" height="8" rx="0.8"/>
+                          <rect x="7.2" y="2" width="2.4" height="8" rx="0.8"/>
+                        </g>
+                      </svg>
+                      <span id="labPlayBtnLabel">Pause</span>
+                    </button>
+                    <button type="button" class="lab-reset-btn" id="labResetBtn" title="Reset to Update 0" aria-label="Reset animation to Update 0">
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3.2 7.2A5 5 0 1 1 4.4 11.4"/>
+                        <path d="M2.6 4.1v3.3h3.3"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pond-lab__grid">
+              <!-- Left: Crisp Retina 2D Manifold Stage -->
+              <div class="pond-lab__stage">
+                <div class="lab-canvas-wrap">
+                  <canvas id="pond2dCanvas" aria-label="Interactive visualization of real trained 2D DiffusionPOND five-distribution dynamics"></canvas>
+                  <div class="lab-hover-tip" id="labHoverTip" hidden></div>
+                </div>
+                <div class="pond-lab__legend" id="labLegend" aria-label="Toggle distribution or vector layers"></div>
+              </div>
+
+              <!-- Right: Controls, Synchronized Real Reward Curves & Readouts -->
+              <div class="pond-lab__controls">
+                <!-- Mode: Co-Evolution, Compare rho & EMA beta timeline scrubber -->
+                <div class="lab-ctrl-block" id="labTimelineBlock">
+                  <div class="slider-block__top">
+                    <label class="slider-block__label" for="labStepSlider">Training updates</label>
+                    <span class="slider-block__meta" id="labStepPhase">Initial distribution</span>
+                  </div>
+                  <div class="lab-scrubber" id="labScrubber" style="--ratio: 0;">
+                    <div class="lab-scrubber__track" aria-hidden="true">
+                      <div class="lab-scrubber__fill"></div>
+                      <span class="lab-scrubber__notch" style="--r: 0"></span>
+                      <span class="lab-scrubber__notch" style="--r: 0.2"></span>
+                      <span class="lab-scrubber__notch" style="--r: 0.4667"></span>
+                      <span class="lab-scrubber__notch" style="--r: 0.7333"></span>
+                      <span class="lab-scrubber__notch" style="--r: 1"></span>
+                    </div>
+                    <div class="lab-scrubber__thumb" aria-hidden="true"></div>
+                    <input class="lab-scrubber__input" id="labStepSlider" type="range" min="0" max="300" step="1" value="0">
+                  </div>
+                  <div class="lab-ticks" id="labTicks">
+                    <button type="button" data-jump-step="0" style="--r: 0">0</button>
+                    <button type="button" data-jump-step="60" style="--r: 0.2">60</button>
+                    <button type="button" data-jump-step="140" style="--r: 0.4667">140</button>
+                    <button type="button" data-jump-step="220" style="--r: 0.7333">220</button>
+                    <button type="button" data-jump-step="300" style="--r: 1">300</button>
+                  </div>
+                </div>
+
+                <!-- Mode: Co-Evolution rho run selector -->
+                <div class="lab-ctrl-block" id="labRhoBlock">
+                  <div class="slider-block__top">
+                    <span class="slider-block__label">Mixture weight <span class="math"><span class="gr">ρ</span></span></span>
+                    <span class="slider-block__meta" id="labRhoMeta">Balanced · <span class="math"><span class="gr">ρ</span> = 0.50</span></span>
+                  </div>
+                  <div class="lab-seg-tray">
+                    <div class="lab-seg-row" id="labRhoButtons">
+                      <button type="button" class="lab-seg" data-rho="0.00">0.00<span>Attract</span></button>
+                      <button type="button" class="lab-seg is-active" data-rho="0.50">0.50<span>Balanced</span></button>
+                      <button type="button" class="lab-seg" data-rho="0.75">0.75<span>Strong</span></button>
+                      <button type="button" class="lab-seg" data-rho="1.00">1.00<span>Contrast</span></button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mode: Eq. (13) Score Field breakdown -->
+                <div class="lab-ctrl-block" id="labAnatomyBlock" hidden>
+                  <div class="math-display lab-eq-box">
+                    <div class="math-line">
+                      <span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub><span class="op">mix</span>,<span class="it">t</span></sub> =
+                      (1 − <span class="gr">ω</span><sub><span class="it">t</span></sub>)(<span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub><span class="gr">θ</span>,<span class="it">t</span></sub>) +
+                      <span class="gr">ω</span><sub><span class="it">t</span></sub>(<span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub>−,<span class="it">t</span></sub>)
+                    </div>
+                  </div>
+                  <div class="weight-bars">
+                    <div class="weight-bar-row">
+                      <span>Attraction <span class="math">(1 − <span class="gr">ω</span><sub><span class="it">t</span></sub>)</span></span>
+                      <div class="weight-bar-track"><div class="weight-bar-fill weight-bar-fill--attract" id="labAttractBar" style="width:50%"></div></div>
+                      <span id="labAttractPct" class="lab-bar-num">50%</span>
+                    </div>
+                    <div class="weight-bar-row">
+                      <span>Contrast <span class="math"><span class="gr">ω</span><sub><span class="it">t</span></sub></span></span>
+                      <div class="weight-bar-track"><div class="weight-bar-fill weight-bar-fill--contrast" id="labContrastBar" style="width:50%"></div></div>
+                      <span id="labContrastPct" class="lab-bar-num">50%</span>
+                    </div>
+                  </div>
+                  <div class="lab-anatomy-meta" id="labAnatomyMeta"></div>
+                </div>
+
+                <!-- Synchronized Real Reward Chart (draggable in time!) -->
+                <div class="lab-chart-block">
+                  <div class="lab-chart-head">
+                    <span class="lab-chart-title" id="labChartTitle">Distribution Mean Rewards</span>
+                    <span class="lab-chart-hint" id="labChartHint">Drag to scrub</span>
+                  </div>
+                  <div class="lab-chart-frame">
+                    <canvas id="pond2dChart" aria-label="Real trained reward trajectories across 300 updates"></canvas>
+                  </div>
+                </div>
+
+                <!-- Live Tabular Readout Strip -->
+                <div class="lab-readout-strip" id="labReadoutStrip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-list">
+            <div class="accordion-item is-open">
+              <button type="button" class="accordion-trigger" aria-expanded="true">
+                <span class="accordion-trigger__left">
+                  <span class="accordion-idx">01</span>
+                  <span class="accordion-title">Core Objectives &amp; Score Decomposition</span>
+                </span>
+                <span class="accordion-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="accordion-body">
+                <div class="eq-grid">
+                  <div>
+                    <div class="eq-col__label">Auxiliary critics (flow matching)</div>
+                    <div class="math-display">
+                      <div class="math-line"><span class="it">L</span><sub><span class="op">aux</span></sub><sup>+</sup>(<span class="gr">φ</span><sub>+</sub>) = <span class="it">L</span><sub><span class="op">aux</span></sub>(<span class="gr">φ</span><sub>+</sub>; <span class="gr">π</span><sup>+</sup>)</div>
+                      <div class="math-line"><span class="it">L</span><sub><span class="op">aux</span></sub><sup><span class="op">mix</span></sup>(<span class="gr">φ</span><sub><span class="op">mix</span></sub>) = (1 − <span class="gr">ρ</span>)<span class="it">L</span><sub><span class="op">aux</span></sub>(<span class="gr">φ</span><sub><span class="op">mix</span></sub>; <span class="gr">π</span><sub><span class="gr">θ</span></sub>) + <span class="gr">ρ</span><span class="it">L</span><sub><span class="op">aux</span></sub>(<span class="gr">φ</span><sub><span class="op">mix</span></sub>; <span class="gr">π</span><sup>−</sup>)</div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="eq-col__label">Mixture reverse-KL &amp; generator surrogate</div>
+                    <div class="math-display">
+                      <div class="math-line"><span class="it">L</span><sub><span class="gr">ρ</span></sub>(<span class="gr">θ</span>) = <span class="op">&#x1D53C;</span><sub><span class="it">t</span></sub> [ <span class="frac"><span><span class="gr">λ</span>(<span class="it">t</span>)</span><span>1 − <span class="gr">ρ</span></span></span> <span class="op">KL</span>(<span class="gr">π</span><sub><span class="op">mix</span>,<span class="it">t</span></sub> &#x2016; <span class="gr">π</span><sup>+</sup><sub><span class="it">t</span></sub>) ]</div>
+                      <div class="math-line"><span class="it">L</span><sub><span class="it">G</span></sub>(<span class="gr">θ</span>) = <span class="op">&#x1D53C;</span> [ &#x2016;<span class="vec">x</span><sub>0</sub> − <span class="op">sg</span>(<span class="vec">x</span><sub>0</sub> + <span class="vec">d</span>)&#x2016;<sub>2</sub><sup>2</sup> ]</div>
+                      <div class="math-line"><span class="vec">d</span> = <span class="it">t</span>(<span class="vec">v</span><sub><span class="gr">φ</span><sub><span class="op">mix</span></sub></sub> − <span class="vec">v</span><sub><span class="gr">φ</span><sub>+</sub></sub>)</div>
+                    </div>
+                  </div>
+                </div>
+                <p class="prose" style="font-size: 0.92rem; margin-top: 14px;">
+                  With local negative fraction <span class="math"><span class="gr">ω</span><sub><span class="it">t</span></sub> = <span class="gr">ρπ</span><sup>−</sup><sub><span class="it">t</span></sub>(<span class="vec">x</span><sub><span class="it">t</span></sub>) / <span class="gr">π</span><sub><span class="op">mix</span>,<span class="it">t</span></sub>(<span class="vec">x</span><sub><span class="it">t</span></sub>)</span>, the output descent direction <span class="math"><span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub><span class="op">mix</span>,<span class="it">t</span></sub></span> decomposes into online-to-positive attraction <span class="math">(1 − <span class="gr">ω</span><sub><span class="it">t</span></sub>)(<span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub><span class="gr">θ</span>,<span class="it">t</span></sub>)</span> and positive–negative contrast <span class="math"><span class="gr">ω</span><sub><span class="it">t</span></sub>(<span class="vec">s</span><sub>+,<span class="it">t</span></sub> − <span class="vec">s</span><sub>−,<span class="it">t</span></sub>)</span>, reducing to pure attraction at <span class="math"><span class="gr">ρ</span> = 0</span> and pure contrast as <span class="math"><span class="gr">ρ</span> → 1</span>.
+                </p>
+              </div>
+            </div>
+
+            <div class="accordion-item">
+              <button type="button" class="accordion-trigger" aria-expanded="false">
+                <span class="accordion-trigger__left">
+                  <span class="accordion-idx">02</span>
+                  <span class="accordion-title">Algorithm 1 — Online Few-Step Training Loop</span>
+                </span>
+                <span class="accordion-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="accordion-body">
+<pre class="algo-pre"><span class="kw">Require:</span> Few-step policy π_θ, black-box reward r(x₀, c), candidate count N, EMA decay β, mixture weight ρ
+<span class="kw">Initialize:</span> Reference θ̄ ← θ, positive critic v_{φ_+}, mixture critic v_{φ_mix}
+
+<span class="kw">for</span> each training round <span class="kw">do</span>
+  <span class="cm">// 1. Off-policy rollout and black-box ranking</span>
+  Rollout x₀^{1:N} ~ π_{θ̄} and score r(x₀^i, c) for i = 1, …, N
+  Select Top-k / Bottom-k outputs for π⁺ and π⁻, and sample online x₀ ~ π_θ
+
+  <span class="cm">// 2. Calibrate auxiliary critics (4:1 critic-to-generator ratio)</span>
+  Fit v_{φ_+} on detached π⁺ outputs and v_{φ_mix} on detached (1 − ρ)π_θ + ρπ⁻
+
+  <span class="cm">// 3. Positive–negative distribution matching with random-step replay</span>
+  Freeze critics, re-noise replayed x₀ at random schedule step t_j, update π_θ via L_G(θ)
+
+  <span class="cm">// 4. Soft-update EMA reference</span>
+  θ̄ ← β θ̄ + (1 − β) θ
+<span class="kw">end for</span></pre>
+              </div>
+            </div>
+
+            <div class="accordion-item">
+              <button type="button" class="accordion-trigger" aria-expanded="false">
+                <span class="accordion-trigger__left">
+                  <span class="accordion-idx">03</span>
+                  <span class="accordion-title">Carrot-on-a-Stick Intuition</span>
+                </span>
+                <span class="accordion-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="accordion-body">
+                <div class="meme-split">
+                  <img src="assets/img/labeled_meme.png" alt="Carrot-on-a-stick intuition diagram mapping current distribution, better distribution, and gradient">
+                  <p class="prose" style="font-size: 0.96rem;">
+                    Rather than anchoring training to a static pretrained teacher, DiffusionPOND ties the matching target directly to the evolving policy. As each update lifts policy quality, the next EMA rollout batch shifts <span class="math"><span class="gr">π</span><sup>+</sup></span> further ahead of <span class="math"><span class="gr">π</span><sub><span class="gr">θ</span></sub></span>—like a self-moving carrot on a stick—while leaving low-reward outputs behind as contrastive repulsion <span class="math"><span class="gr">π</span><sup>−</sup></span>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         03 VISUAL & AUDIO DEMOS (Warm Ivory Editorial Gallery)
+         ==================================================================== -->
+    <section class="band band--ivory" id="demos" data-nav-theme="light">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">03</span>Visual &amp; Audio Demos</p>
+          <h2 class="h2">Synchronized <span class="h2-accent">side-by-side rollouts</span></h2>
+
+          <div class="demo-block" id="demo-14b" style="margin-top:36px;padding-top:36px;">
+            <div class="demo-head">
+              <div>
+                <h3 class="h3">Wan2.1-T2V-14B (720p, 4 steps)</h3>
+                <p class="caption" style="margin-top:4px;">+20.1% Gemini video quality over 4-step rCM initialization and +10.9% over the 50-step base model.</p>
+              </div>
+              <div class="demo-controls">
+                <button type="button" class="sync-link" data-sync-toggle="wan14bGrid">Pause all</button>
+                <button type="button" class="sync-link" data-sync-restart="wan14bGrid">Restart sync</button>
+              </div>
+            </div>
+            <div class="text-tabs" id="wan14bTabs" role="tablist" aria-label="Wan2.1-14B scenes"></div>
+            <p class="prompt-line" id="wan14bPrompt"></p>
+            <div class="video-grid-3" id="wan14bGrid"></div>
+          </div>
+
+          <div class="demo-block" id="demo-13b">
+            <div class="demo-head">
+              <div>
+                <h3 class="h3">Wan2.1-T2V-1.3B (6-Model Benchmark, Seed 42)</h3>
+                <p class="caption" style="margin-top:4px;">Matched 480p VidProM prompts from Figure 4. Natural lighting and coherent motion in 4 steps without oversaturation.</p>
+              </div>
+              <div class="demo-controls">
+                <button type="button" class="sync-link" data-sync-toggle="wan13bGrid">Pause all</button>
+                <button type="button" class="sync-link" data-sync-restart="wan13bGrid">Restart sync</button>
+              </div>
+            </div>
+            <div class="text-tabs" id="wan13bTabs" role="tablist" aria-label="Wan2.1-1.3B scenes"></div>
+            <p class="prompt-line" id="wan13bPrompt"></p>
+            <div class="video-grid-3" id="wan13bGrid"></div>
+          </div>
+
+          <div class="demo-block" id="demo-h3">
+            <div class="demo-head">
+              <div>
+                <h3 class="h3">MiniMax-H3-33B Joint Audio–Video (24 fps, 6 steps)</h3>
+                <p class="caption" style="margin-top:4px;">Click Listen on any model to solo its native audio track alongside its peak-normalized waveform.</p>
+              </div>
+              <div class="demo-controls">
+                <button type="button" class="sync-link" data-sync-toggle="h3Grid">Pause all</button>
+                <button type="button" class="sync-link" data-sync-restart="h3Grid">Restart sync</button>
+              </div>
+            </div>
+            <p class="prompt-line" id="h3Prompt"></p>
+            <div class="video-grid-2" id="h3Grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         04 QUANTITATIVE RESULTS (Warm Ivory Band)
+         ==================================================================== -->
+    <section class="band band--ivory" id="benchmarks" data-nav-theme="light">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">04</span>Quantitative Results</p>
+          <h2 class="h2">Evidence across <span class="h2-accent">modalities, scales, and architectures</span></h2>
+          <p class="prose" style="margin-top:12px;">
+            All tables and interactive curves below come directly from the manuscript benchmarks and CSV evaluation logs.
+          </p>
+
+          <div class="bench-switcher" id="benchTabs" role="tablist" aria-label="Benchmark categories">
+            <button type="button" class="bench-tab-card" data-bench="image" role="tab" aria-selected="false">
+              <span class="bench-tab-card__top">
+                <span class="bench-tab-card__num">01</span>
+                <svg class="bench-tab-card__ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="2.5" width="12" height="11" rx="1.8"/>
+                  <circle cx="5.8" cy="6.2" r="1.1"/>
+                  <path d="M2.6 11.6l3.2-3.1 2.4 2.2 2.2-2.1 3 3"/>
+                </svg>
+              </span>
+              <span class="bench-tab-card__title">Text-to-Image</span>
+              <span class="bench-tab-card__meta">SD3.5-M</span>
+            </button>
+
+            <button type="button" class="bench-tab-card is-active" data-bench="video" role="tab" aria-selected="true">
+              <span class="bench-tab-card__top">
+                <span class="bench-tab-card__num">02</span>
+                <svg class="bench-tab-card__ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="1.8" y="3.2" width="9.2" height="9.6" rx="1.6"/>
+                  <path d="M11 6.4l3.2-2v7.2l-3.2-2"/>
+                </svg>
+              </span>
+              <span class="bench-tab-card__title">Text-to-Video</span>
+              <span class="bench-tab-card__meta">Wan2.1 1.3B &amp; 14B</span>
+            </button>
+
+            <button type="button" class="bench-tab-card" data-bench="h3" role="tab" aria-selected="false">
+              <span class="bench-tab-card__top">
+                <span class="bench-tab-card__num">03</span>
+                <svg class="bench-tab-card__ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.5 9.5V6.5M5.3 12V4M8 13.2V2.8M10.7 11.2V4.8M13.5 9.5V6.5"/>
+                </svg>
+              </span>
+              <span class="bench-tab-card__title">Joint Audio–Video</span>
+              <span class="bench-tab-card__meta">MiniMax-H3 33B</span>
+            </button>
+
+            <button type="button" class="bench-tab-card" data-bench="causal" role="tab" aria-selected="false">
+              <span class="bench-tab-card__top">
+                <span class="bench-tab-card__num">04</span>
+                <svg class="bench-tab-card__ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="1.8" y="4.5" width="3.2" height="7" rx="0.9"/>
+                  <rect x="6.4" y="4.5" width="3.2" height="7" rx="0.9"/>
+                  <rect x="11" y="4.5" width="3.2" height="7" rx="0.9"/>
+                </svg>
+              </span>
+              <span class="bench-tab-card__title">Autoregressive</span>
+              <span class="bench-tab-card__meta">Causal-rCM</span>
+            </button>
+          </div>
+
+          <div class="bench-panel is-active" id="bench-video">
+            <div class="bench-stack">
+              <div class="three-col-strip" style="margin-top:0;">
+                <div class="strip-item">
+                  <span class="strip-item__title">Highest 4-step VBench (84.25)</span>
+                  <p class="strip-item__desc">Outperforms both 50-step and 4-step baselines in 764 GPU hrs without reward hacking.</p>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-item__title">Preserves seed diversity</span>
+                  <p class="strip-item__desc">CLIP-L/14 (+1.29%) and RAFT motion (−1.32%) stay intact across 100 VidProM prompts × 8 seeds.</p>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-item__title">Generator-agnostic gains</span>
+                  <p class="strip-item__desc">Lifts rCM (+0.887), AnyFlow (+0.441), and SMD (+0.650), and raises 14B Gemini quality +20.1%.</p>
+                </div>
+              </div>
+
+              <div class="table-section">
+                <div class="table-head">
+                  <span class="table-title">Table 3. Video RL on Wan2.1-T2V-1.3B</span>
+                  <span class="table-note"><strong>Bold</strong>: best · <u>Underline</u>: second best · ○/◆: best checkpoint (@200)</span>
+                </div>
+                <table class="acad-table">
+                  <thead>
+                    <tr>
+                      <th>Method</th><th>NFE</th><th>GPU Hrs</th><th>VBench Total↑</th><th>Qual.↑</th><th>Sem.↑</th><th>MQ↑</th><th>TA↑</th><th>VQ↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="group-row"><td colspan="9">Multi-step methods (CFG scale 5, except DiffusionART)</td></tr>
+                    <tr><td>Wan2.1-T2V-1.3B</td><td>50×2</td><td>—</td><td>82.65</td><td>83.30</td><td>80.08</td><td>0.480</td><td>−0.821</td><td>0.096</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ ReFL</td><td>50×2</td><td>329</td><td>82.82</td><td>83.46</td><td>80.23</td><td>0.398</td><td class="second">−0.547</td><td>0.006</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ Flow-GRPO Fast</td><td>50×2</td><td>704</td><td>82.83</td><td>83.42</td><td>80.50</td><td>0.472</td><td>−0.712</td><td>0.157</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionNFT (@1k)</td><td>50×2</td><td>2,682</td><td>77.81</td><td>78.17</td><td>76.35</td><td>0.243</td><td>−1.770</td><td>−0.557</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionNFT○ (@200)</td><td>50×2</td><td>2,682</td><td>82.98</td><td>83.37</td><td class="second">81.42</td><td>0.982</td><td>−0.622</td><td>0.209</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionART (@1k)</td><td>50</td><td>1,113</td><td>75.30</td><td>78.18</td><td>63.75</td><td class="best">3.561</td><td>−1.187</td><td class="second">1.251</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionART◆ (@200)</td><td>50</td><td>1,113</td><td>81.72</td><td>83.11</td><td>76.12</td><td class="second">2.935</td><td>−0.972</td><td class="best">1.411</td></tr>
+                    <tr class="group-row"><td colspan="9">Few-step methods (No CFG)</td></tr>
+                    <tr><td>Wan2.1-T2V-1.3B-rCM</td><td>4</td><td>—</td><td class="second">83.70</td><td class="second">84.57</td><td>80.21</td><td>0.326</td><td>−0.638</td><td>0.021</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ MeanFlowNFT</td><td>4</td><td>1,643</td><td>80.20</td><td>79.65</td><td class="best">82.38</td><td>0.520</td><td>−0.557</td><td>0.151</td></tr>
+                    <tr class="ours-row"><td>&nbsp;&nbsp;+ DiffusionPOND (Ours)</td><td>4</td><td>764</td><td class="best">84.25</td><td class="best">85.14</td><td>80.69</td><td>0.705</td><td class="best">−0.469</td><td>0.434</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="table-section">
+                <div class="table-head">
+                  <span class="table-title">Table 4. Pairwise Gemini-3.8-Flash Evaluation on Wan2.1-T2V-14B</span>
+                  <span class="table-note">100 VidProM prompts, swapped orders · 1280×720</span>
+                </div>
+                <table class="acad-table">
+                  <thead>
+                    <tr>
+                      <th>Dimension</th><th>Wan2.1-14B Base (50×2)</th><th>DiffusionPOND (4)</th><th>rCM Init (4)</th><th>DiffusionPOND (4)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Prompt Alignment</td><td>2.80</td><td class="best">3.05</td><td>3.00</td><td class="best">3.03</td></tr>
+                    <tr><td>Structural Coherence</td><td>3.29</td><td class="best">3.60</td><td>2.92</td><td class="best">3.64</td></tr>
+                    <tr><td>Temporal Coherence</td><td>3.13</td><td class="best">3.52</td><td>2.86</td><td class="best">3.53</td></tr>
+                    <tr class="ours-row"><td>Visual Naturalness</td><td>3.22</td><td class="best">3.63</td><td>2.80</td><td class="best">3.71</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Table 3 Video RL Training Curves: Multi-step & Few-step side by side -->
+              <div class="curve-suite-pair">
+                <div class="curve-suite-card">
+                  <div class="curve-suite__head">
+                    <h3 class="curve-suite__title">Multi-Step RL Baselines</h3>
+                    <span class="curve-suite__sub">4-step DiffusionPOND vs. 50-step RL (Wan2.1-1.3B)</span>
+                  </div>
+                  <div class="chart-legend curve-suite__legend" id="legend-video_multi_suite"></div>
+                  <div class="curve-suite__stack">
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(a) Combined Reward</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_multi_reward"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(b) Motion Quality (MQ)</span>
+                        <button type="button" class="ablation-zoom-btn" data-zoom-chart="video_multi_mq" aria-label="Toggle zoomed normal range for Video MQ">
+                          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="5.2" cy="5.2" r="3.6"/>
+                            <line x1="8" y1="8" x2="10.8" y2="10.8"/>
+                          </svg>
+                          <span>Zoom</span>
+                        </button>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_multi_mq"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(c) Text Alignment (TA)</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_multi_ta"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(d) Visual Quality (VQ)</span>
+                        <button type="button" class="ablation-zoom-btn" data-zoom-chart="video_multi_vq" aria-label="Toggle zoomed normal range for Video VQ">
+                          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="5.2" cy="5.2" r="3.6"/>
+                            <line x1="8" y1="8" x2="10.8" y2="10.8"/>
+                          </svg>
+                          <span>Zoom</span>
+                        </button>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_multi_vq"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="curve-suite-card">
+                  <div class="curve-suite__head">
+                    <h3 class="curve-suite__title">Few-Step RL Baselines (NFE = 4)</h3>
+                    <span class="curve-suite__sub">4-step DiffusionPOND vs. MeanFlowNFT (Wan2.1-1.3B)</span>
+                  </div>
+                  <div class="chart-legend curve-suite__legend" id="legend-video_few_suite"></div>
+                  <div class="curve-suite__stack">
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(a) Combined Reward</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_few_reward"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(b) Motion Quality (MQ)</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_few_mq"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(c) Text Alignment (TA)</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_few_ta"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(d) Visual Quality (VQ, OOD)</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-video_few_vq"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chart-block">
+                <div class="chart-block__title">Generalization Across Generator Types</div>
+                <div class="chart-block__sub">VidProM100 test reward (MQ + 3·TA) before vs after 1,000 updates at NFE = 4.</div>
+                <div class="gain-list" id="genGainList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bench-panel" id="bench-image">
+            <div class="bench-stack">
+              <div class="three-col-strip" style="margin-top:0;">
+                <div class="strip-item">
+                  <span class="strip-item__title">66.4% fewer rollout candidates</span>
+                  <p class="strip-item__desc">Uses 66.4% fewer candidates per rollout batch than the multi-step RL mean (12.5% fewer total samples including critics).</p>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-item__title">Leads 6 of 7 few-step metrics</span>
+                  <p class="strip-item__desc">Top-1 among few-step baselines on OCR, PickScore (23.885), CLIPScore, HPSv2.1, Aesthetic, and ImageReward.</p>
+                </div>
+                <div class="strip-item">
+                  <span class="strip-item__title">Avoids distillation erosion</span>
+                  <p class="strip-item__desc">Post-RL distillation drops ImageReward −9.1%. Direct few-step RL lifts it +156%.</p>
+                </div>
+              </div>
+
+              <div class="table-section">
+                <div class="table-head">
+                  <span class="table-title">Table 1. Text-to-Image RL on SD3.5-M (1024×1024)</span>
+                  <span class="table-note">Ranks top-2 on 5 of 7 metrics against 40-step baselines</span>
+                </div>
+                <table class="acad-table">
+                  <thead>
+                    <tr>
+                      <th>Method</th><th>NFE</th><th>GenEval↑</th><th>OCR↑</th><th>PickScore↑</th><th>CLIPScore↑</th><th>HPSv2.1↑</th><th>Aesthetic↑</th><th>ImageReward↑</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr class="group-row"><td colspan="9">Multi-step methods (SD3.5-M init)</td></tr>
+                    <tr><td>SD3.5-M</td><td>40×2</td><td>0.683</td><td>0.534</td><td>22.773</td><td>29.272</td><td>0.288</td><td>5.265</td><td>0.989</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ Flow-GRPO</td><td>40</td><td>0.791</td><td class="best">0.959</td><td class="second">23.774</td><td>30.463</td><td class="best">0.336</td><td class="best">5.918</td><td class="best">1.422</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionNFT</td><td>40</td><td class="best">0.913</td><td class="second">0.953</td><td>22.618</td><td>30.829</td><td>0.271</td><td>4.932</td><td>1.078</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ DiffusionART</td><td>40</td><td>0.684</td><td>0.942</td><td>22.508</td><td class="best">31.082</td><td>0.311</td><td>4.748</td><td>1.254</td></tr>
+                    <tr class="group-row"><td colspan="9">Few-step methods (SD3.5-M-Turbo init)</td></tr>
+                    <tr><td>SD3.5-M-Turbo</td><td>4</td><td>0.587</td><td>0.284</td><td>22.331</td><td>28.145</td><td>0.266</td><td>5.275</td><td>0.526</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ RTDMD</td><td>4</td><td>0.584</td><td>0.418</td><td>22.587</td><td>28.864</td><td>0.279</td><td>5.335</td><td>0.759</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ TDM-R1</td><td>4</td><td class="second">0.823</td><td>0.944</td><td>22.047</td><td>29.635</td><td>0.274</td><td>5.127</td><td>1.005</td></tr>
+                    <tr><td>&nbsp;&nbsp;+ MeanFlowNFT</td><td>4</td><td>0.649</td><td>0.459</td><td>22.769</td><td>28.997</td><td>0.288</td><td>5.401</td><td>0.886</td></tr>
+                    <tr class="ours-row"><td>&nbsp;&nbsp;+ DiffusionPOND (Ours)</td><td>4</td><td>0.767</td><td>0.948</td><td class="best">23.885</td><td class="second">30.867</td><td class="second">0.328</td><td class="second">5.608</td><td class="second">1.346</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Table 1 Image RL Training Curves: Multi-step & Few-step side by side -->
+              <div class="curve-suite-pair">
+                <div class="curve-suite-card">
+                  <div class="curve-suite__head">
+                    <h3 class="curve-suite__title">Multi-Step RL Baselines</h3>
+                    <span class="curve-suite__sub">4-step DiffusionPOND vs. 40-step RL (GPU·h)</span>
+                  </div>
+                  <div class="chart-legend curve-suite__legend" id="legend-image_multi_suite"></div>
+                  <div class="curve-suite__stack">
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(a) GenEval</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_multi_geneval"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(b) OCR</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_multi_ocr"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(c) PickScore</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_multi_pickscore"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(d) Multi-reward</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_multi_multireward"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="curve-suite-card">
+                  <div class="curve-suite__head">
+                    <h3 class="curve-suite__title">Few-Step RL Baselines (NFE = 4)</h3>
+                    <span class="curve-suite__sub">SD3.5-M-Turbo · Reward vs. compute (GPU·h)</span>
+                  </div>
+                  <div class="chart-legend curve-suite__legend" id="legend-image_few_suite"></div>
+                  <div class="curve-suite__stack">
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(a) GenEval</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_few_geneval"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(b) OCR</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_few_ocr"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(c) PickScore</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_few_pickscore"></div>
+                    </div>
+                    <div class="curve-subplot">
+                      <div class="curve-subplot__head">
+                        <span class="curve-subplot__title">(d) Multi-reward</span>
+                      </div>
+                      <div class="chart-svg-wrap" id="chart-image_few_multireward"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="table-title" style="margin-bottom:10px;">Table 2. Order of RL and Distillation</div>
+                <div class="order-compare">
+                  <div class="order-col">
+                    <div class="order-col__title">Multi-step RL → Distill (NFE 40 → 4)</div>
+                    <div class="order-col__nums">
+                      PickScore: 23.774 → 22.924 <span class="delta-neg">(−3.6%)</span><br>
+                      ImageReward: 1.422 → 1.293 <span class="delta-neg">(−9.1%)</span>
+                    </div>
+                  </div>
+                  <div class="order-col order-col--ours">
+                    <div class="order-col__title">Distill → DiffusionPOND (Direct NFE = 4)</div>
+                    <div class="order-col__nums">
+                      PickScore: 22.331 → <strong>23.885</strong> <span class="delta-pos">(+7.0%)</span><br>
+                      ImageReward: 0.526 → <strong>1.346</strong> <span class="delta-pos">(+156%)</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bench-panel" id="bench-h3">
+            <div class="bench-stack">
+              <div class="table-section">
+                <div class="table-head">
+                  <span class="table-title">Table 5. Open-Source MiniMax-H3-33B Post-Trained Comparison</span>
+                  <span class="table-note">60 community prompts (seeds 0/1, 1344×768, 5s, 24 fps)</span>
+                </div>
+                <table class="acad-table">
+                  <thead>
+                    <tr><th>Model</th><th>NFE</th><th>VA-Judger Video↑</th><th>Audio PAM↑</th><th>Audiobox PQ↑</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>LightX2V v1.2</td><td>4</td><td>0.7073</td><td>0.5050</td><td>6.4020</td></tr>
+                    <tr><td>HyperFlow H3 Flash</td><td>6</td><td>0.7510</td><td>0.6914</td><td>6.6800</td></tr>
+                    <tr><td>PDD</td><td>8</td><td>0.7443</td><td>0.7021</td><td>6.7523</td></tr>
+                    <tr><td>SMD T2VA</td><td>8</td><td>0.7661</td><td>0.7109</td><td>6.7793</td></tr>
+                    <tr><td>FastH3 v2</td><td>8</td><td>0.7536</td><td>0.7173</td><td class="best">6.9433</td></tr>
+                    <tr><td>Pika (Init)</td><td>6</td><td>0.7557</td><td>0.7421</td><td>6.9253</td></tr>
+                    <tr class="ours-row"><td>+ DiffusionPOND (Ours)</td><td>6</td><td class="best">0.8005</td><td class="best">0.7475</td><td>6.9419</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="chart-block">
+                <div class="chart-block__title">33B MiniMax-H3 Joint Audio–Video Training Reward</div>
+                <div class="chart-block__sub">Two-step rollouts on VGGSound with VA-Judger feedback rise steadily across overall, video, and audio rewards over 400 updates.</div>
+                <div class="chart-legend" id="legend-h3_train"></div>
+                <div class="chart-svg-wrap" id="chart-h3_train"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bench-panel" id="bench-causal">
+            <div class="bench-split">
+              <div class="chart-block">
+                <div class="chart-block__title">Stage 2 Autoregressive Video RL (Causal-rCM)</div>
+                <div class="chart-block__sub">Directly optimizes Stage 2 DMD-distilled causal generators (chunk sizes 3 and 1), avoiding Stage 1 exposure bias.</div>
+                <div class="chart-legend" id="legend-causal_train"></div>
+                <div class="chart-svg-wrap" id="chart-causal_train"></div>
+              </div>
+              <div class="chart-block">
+                <div class="chart-block__title">Component Reward Gains (Chunk Size 3)</div>
+                <div class="chart-block__sub">Simultaneous gains in Text Alignment (ΔTA), Motion Quality (ΔMQ), and held-out Visual Quality (ΔVQ).</div>
+                <div class="chart-legend" id="legend-causal_components"></div>
+                <div class="chart-svg-wrap" id="chart-causal_components"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         05 ABLATIONS (All-Visible 2x3 Dynamics Card Grid)
+         ==================================================================== -->
+    <section class="band band--ivory" id="ablations" data-nav-theme="light">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">05</span>Ablations</p>
+          <h2 class="h2">How each design choice governs <span class="h2-accent">stability and reward</span></h2>
+
+          <div class="ablation-grid">
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <span class="ablation-card__num">01</span>
+                <h3 class="ablation-card__title">Fixed Pretrained Teacher Anchor</h3>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">Adding a frozen Wan2.1 teacher anchor (CFG 5, weight 0.5) speeds early steps but saturates below the evolving target alone.</p>
+                <div class="chart-legend" id="legend-teacher_anchor"></div>
+                <div class="chart-svg-wrap" id="chart-teacher_anchor"></div>
+              </div>
+            </article>
+
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <div class="ablation-card__head-left">
+                  <span class="ablation-card__num">02</span>
+                  <h3 class="ablation-card__title">Mixture Weight <span class="math"><span class="gr">ρ</span></span></h3>
+                </div>
+                <button type="button" class="ablation-zoom-btn" data-zoom-chart="ablation_rho_video" aria-label="Toggle zoomed healthy range for Mixture Weight rho">
+                  <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="5.2" cy="5.2" r="3.6"/>
+                    <line x1="8" y1="8" x2="10.8" y2="10.8"/>
+                  </svg>
+                  <span>Focus zoom</span>
+                </button>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">Positive-only (<span class="math"><span class="gr">ρ</span> = 0</span>) converges slower, pure contrast (<span class="math"><span class="gr">ρ</span> = 1</span>) turns unstable, and balanced <span class="math"><span class="gr">ρ</span> = 0.75</span> achieves the highest reward.</p>
+                <div class="chart-legend" id="legend-ablation_rho_video"></div>
+                <div class="chart-svg-wrap" id="chart-ablation_rho_video"></div>
+              </div>
+            </article>
+
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <div class="ablation-card__head-left">
+                  <span class="ablation-card__num">03</span>
+                  <h3 class="ablation-card__title">EMA Reference Decay <span class="math"><span class="gr">β</span></span></h3>
+                </div>
+                <button type="button" class="ablation-zoom-btn" data-zoom-chart="ablation_beta_video" aria-label="Toggle zoomed healthy range for EMA Decay beta">
+                  <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="5.2" cy="5.2" r="3.6"/>
+                    <line x1="8" y1="8" x2="10.8" y2="10.8"/>
+                  </svg>
+                  <span>Focus zoom</span>
+                </button>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">On-policy (<span class="math"><span class="gr">β</span> = 0</span>) and fast tracking (<span class="math"><span class="gr">β</span> = 0.5</span>) destabilize critics, frozen <span class="math"><span class="gr">β</span> = 1.0</span> stalls, and <span class="math"><span class="gr">β</span> = 0.99</span> converges smoothly.</p>
+                <div class="chart-legend" id="legend-ablation_beta_video"></div>
+                <div class="chart-svg-wrap" id="chart-ablation_beta_video"></div>
+              </div>
+            </article>
+
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <span class="ablation-card__num">04</span>
+                <h3 class="ablation-card__title">Candidate Pool Size <span class="math"><span class="it">N</span></span></h3>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">Larger candidate pools sharpen Top-1 / Bottom-1 reward separation across <span class="math"><span class="it">N</span> ∈ {2, 4, 8, 16, 32}</span>, tapering off beyond <span class="math"><span class="it">N</span> = 16</span>.</p>
+                <div class="chart-legend" id="legend-ablation_n_video"></div>
+                <div class="chart-svg-wrap" id="chart-ablation_n_video"></div>
+              </div>
+            </article>
+
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <span class="ablation-card__num">05</span>
+                <h3 class="ablation-card__title">Last-Step vs Random-Step Replay</h3>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">Sampling a random schedule step raises VidProM100 reward from −0.555 to +0.023 at update 800 under the same compute budget.</p>
+                <div class="chart-legend" id="legend-ablation_replay"></div>
+                <div class="chart-svg-wrap" id="chart-ablation_replay"></div>
+              </div>
+            </article>
+
+            <article class="ablation-chart-card">
+              <div class="ablation-card__head">
+                <span class="ablation-card__num">06</span>
+                <h3 class="ablation-card__title">Even Fewer Rollout Steps (1 &amp; 2 Steps)</h3>
+              </div>
+              <div class="ablation-card__body">
+                <p class="ablation-card__sub">Starting from 4-step rCM, 1-step and 2-step training rollouts both accelerate sampling and improve 4-step test reward.</p>
+                <div class="chart-legend" id="legend-ablation_rollout"></div>
+                <div class="chart-svg-wrap" id="chart-ablation_rollout"></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         06 CITATION & OBSIDIAN FOOTER
+         ==================================================================== -->
+    <footer class="band band--dark" id="citation" data-nav-theme="dark">
+      <div class="swiss-grid">
+        <div class="col-main">
+          <p class="eyebrow"><span class="eyebrow__num">06</span>Citation</p>
+          <p class="closing-statement">
+            No reward gradients. No policy likelihoods. No fixed pretrained teacher.<br>
+            <span>Just one distribution-matching loss, directly on the few-step generator.</span>
+          </p>
+
+          <div class="bibtex-wrap">
+            <div class="bibtex-bar">
+              <span class="bibtex-label">BibTeX</span>
+              <button type="button" class="copy-btn" id="copyBibtexBtn">Copy BibTeX</button>
+            </div>
+<pre class="bibtex-code" id="bibtexText">@article{cheng2026diffusionpond,
+  title   = {DiffusionPOND: Scalable and Online Reinforcement Learning
+             for Few-step Diffusion Models},
+  author  = {Zhenglin Cheng and Peng Sun and Jun Xie and Jiacheng Liu
+             and Jiaming Liu and Jiaqi Wang and Tao Lin},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+          </div>
+
+          <div class="footer-bottom">
+            <span>DiffusionPOND · Zhejiang University · SII · Westlake University · Tencent · MBZUAI</span>
+            <div class="footer-nav">
+              <a href="#top">Top</a>
+              <a href="#method">Method</a>
+              <a href="#demos">Demos</a>
+              <a href="#benchmarks">Results</a>
+              <a href="#ablations">Ablations</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Sleek Dark Frosted Cinema Modal for 3:33 Blueprint v2 Narrated Film -->
+  <div class="film-modal" id="filmModal" role="dialog" aria-modal="true" aria-label="DiffusionPOND 3:33 Overview Film">
+    <div class="film-modal__dialog">
+      <div class="film-modal__head">
+        <span class="film-modal__title">DiffusionPOND — Narrated Overview Film (3:33 · Blueprint Edition)</span>
+        <button type="button" class="film-modal__close" id="closeFilmModal">Close (Esc)</button>
+      </div>
+      <div class="film-modal__video">
+        <video id="promoVideo" controls preload="metadata" playsinline poster="assets/img/promo_poster_blueprint_v2.png">
+          <source src="assets/video/promo_blueprint_v2.mp4" type="video/mp4">
+        </video>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js?v=20261202zw"></script>
+  <script src="data_2d.js?v=20261202zw"></script>
+  <script src="app.js?v=20261202zw"></script>
+</body>
+</html>

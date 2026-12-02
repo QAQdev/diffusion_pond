@@ -244,6 +244,16 @@
       applySplit();
     }
 
+    function ensurePromoSrc(vid, preloadMode) {
+      if (!vid) return;
+      if (preloadMode) vid.preload = preloadMode;
+      if (vid.dataset.loaded !== "1" && vid.dataset.src) {
+        vid.src = vid.dataset.src;
+        vid.dataset.loaded = "1";
+        vid.load();
+      }
+    }
+
     function showPromo(autoPlay) {
       currentKey = "promo";
       setComparing(false);
@@ -253,6 +263,7 @@
       if (beforeVid) beforeVid.pause();
       if (afterVid) afterVid.pause();
       if (autoPlay && promoMainVid && promoStage) {
+        ensurePromoSrc(promoMainVid, "auto");
         promoMainVid.controls = true;
         promoStage.classList.add("is-started");
         promoMainVid.play().catch(() => {});
@@ -361,7 +372,7 @@
             if (!vid) return;
             const top = tile.offsetTop - yOff;
             const bot = top + tile.offsetHeight;
-            const nearView = bot > -120 && top < shellH + 120;
+            const nearView = bot > -40 && top < shellH + 40;
             const inView = bot > 16 && top < shellH - 16;
             if (wallInView && nearView) {
               attachVideoSrc(vid);
@@ -444,11 +455,15 @@
     }
 
     if (promoCover && promoMainVid && promoStage) {
+      const warmInlinePromo = () => ensurePromoSrc(promoMainVid, "metadata");
       const startInlinePromo = () => {
+        ensurePromoSrc(promoMainVid, "auto");
         promoMainVid.controls = true;
         promoStage.classList.add("is-started");
         promoMainVid.play().catch(() => {});
       };
+      promoStage.addEventListener("pointerenter", warmInlinePromo, { once: true });
+      promoCover.addEventListener("focus", warmInlinePromo, { once: true });
       promoCover.addEventListener("click", startInlinePromo);
       promoCover.addEventListener("keydown", e => {
         if (e.key === "Enter" || e.key === " ") {
@@ -506,6 +521,7 @@
 
     function openFilm() {
       if (!modal) return;
+      if (promoVideo) ensurePromoSrc(promoVideo, "auto");
       if (promoMainVid && !promoMainVid.paused) {
         if (promoVideo && promoMainVid.currentTime > 0) promoVideo.currentTime = promoMainVid.currentTime;
         promoMainVid.pause();
@@ -2175,13 +2191,53 @@
   /* ------------------------------------------------------------------------
      5. Synchronized Video Galleries & 33B MiniMax-H3 Live Waveforms
      ------------------------------------------------------------------------ */
+  function hydrateLazyVideo(v) {
+    if (!v || v.dataset.loaded === "1" || !v.dataset.src) return;
+    v.src = v.dataset.src;
+    v.preload = "auto";
+    v.dataset.loaded = "1";
+    v.load();
+  }
+
+  function observeVideoGrid(gridEl, onVisChange) {
+    if (!gridEl) return () => {};
+    let inView = false;
+
+    function sync(nowInView) {
+      inView = nowInView;
+      if (onVisChange) onVisChange(inView);
+      const vids = gridEl.querySelectorAll("video");
+      if (inView) {
+        vids.forEach(v => {
+          hydrateLazyVideo(v);
+          if (gridEl.dataset.userPaused !== "1") v.play().catch(() => {});
+        });
+      } else {
+        vids.forEach(v => { if (!v.paused) v.pause(); });
+      }
+    }
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(entries => {
+        sync(Boolean(entries[0] && entries[0].isIntersecting));
+      }, { rootMargin: "320px 0px", threshold: 0.01 });
+      io.observe(gridEl);
+    } else {
+      sync(true);
+    }
+
+    return () => { if (inView) sync(true); };
+  }
+
   function buildVideoGallery({ cases, tabsId, promptId, gridId, frameClass }) {
     const tabsEl = document.getElementById(tabsId);
     const promptEl = document.getElementById(promptId);
     const gridEl = document.getElementById(gridId);
     if (!tabsEl || !promptEl || !gridEl) return;
 
-    function renderScene(idx) {
+    let refreshGrid = () => {};
+
+    function renderScene(idx, forceLoad) {
       const item = cases[idx];
       Array.from(tabsEl.children).forEach((btn, i) => btn.classList.toggle("is-active", i === idx));
       promptEl.innerHTML = `<strong>Prompt:</strong> “${escapeHtml(item.prompt)}”`;
@@ -2189,9 +2245,7 @@
       gridEl.innerHTML = item.models.map(m => `
         <article class="media-well ${m.ours ? "media-well--ours" : ""}">
           <div class="media-well__frame ${frameClass}">
-            <video autoplay loop muted playsinline preload="metadata" ${m.poster ? `poster="${m.poster}"` : ""}>
-              <source src="${m.video}" type="video/mp4">
-            </video>
+            <video loop muted playsinline preload="none" data-src="${m.video}" ${m.poster ? `poster="${m.poster}"` : ""}></video>
           </div>
           <div class="media-well__meta">
             <span class="media-well__name">${escapeHtml(m.label)}</span>
@@ -2200,15 +2254,24 @@
         </article>
       `).join("");
 
-      gridEl.querySelectorAll("video").forEach(v => v.play().catch(() => {}));
+      if (forceLoad) {
+        gridEl.dataset.userPaused = "0";
+        gridEl.querySelectorAll("video").forEach(v => {
+          hydrateLazyVideo(v);
+          v.play().catch(() => {});
+        });
+      } else {
+        refreshGrid();
+      }
     }
 
     tabsEl.innerHTML = cases.map((c, idx) =>
       `<button type="button" class="text-tab ${idx === 0 ? "is-active" : ""}" role="tab">${escapeHtml(c.title)}</button>`
     ).join("");
 
-    Array.from(tabsEl.children).forEach((btn, idx) => btn.addEventListener("click", () => renderScene(idx)));
-    renderScene(0);
+    Array.from(tabsEl.children).forEach((btn, idx) => btn.addEventListener("click", () => renderScene(idx, true)));
+    refreshGrid = observeVideoGrid(gridEl);
+    renderScene(0, false);
   }
 
   function initSyncButtons() {
@@ -2218,7 +2281,15 @@
         if (!grid) return;
         const vids = Array.from(grid.querySelectorAll("video"));
         const anyPlaying = vids.some(v => !v.paused);
-        vids.forEach(v => { if (anyPlaying) v.pause(); else v.play().catch(() => {}); });
+        grid.dataset.userPaused = anyPlaying ? "1" : "0";
+        vids.forEach(v => {
+          if (anyPlaying) {
+            v.pause();
+          } else {
+            hydrateLazyVideo(v);
+            v.play().catch(() => {});
+          }
+        });
         btn.textContent = anyPlaying ? "Play all" : "Pause all";
       });
     });
@@ -2227,7 +2298,12 @@
       btn.addEventListener("click", () => {
         const grid = document.getElementById(btn.dataset.syncRestart);
         if (!grid) return;
-        grid.querySelectorAll("video").forEach(v => { v.currentTime = 0; v.play().catch(() => {}); });
+        grid.dataset.userPaused = "0";
+        grid.querySelectorAll("video").forEach(v => {
+          hydrateLazyVideo(v);
+          v.currentTime = 0;
+          v.play().catch(() => {});
+        });
         const toggleBtn = document.querySelector(`[data-sync-toggle="${btn.dataset.syncRestart}"]`);
         if (toggleBtn) toggleBtn.textContent = "Pause all";
       });
@@ -2244,9 +2320,7 @@
     gridEl.innerHTML = DATA.h3.models.map((m, i) => `
       <article class="media-well ${m.ours ? "media-well--ours" : ""}">
         <div class="media-well__frame media-well__frame--h3">
-          <video autoplay loop muted playsinline preload="metadata" data-h3-video="${i}">
-            <source src="${m.video}" type="video/mp4">
-          </video>
+          <video loop muted playsinline preload="none" data-src="${m.video}" ${m.poster ? `poster="${m.poster}"` : ""} data-h3-video="${i}"></video>
         </div>
         <div class="media-well__meta">
           <span class="media-well__name">${escapeHtml(m.label)}</span>
@@ -2273,12 +2347,17 @@
     const audioBtns = Array.from(gridEl.querySelectorAll("[data-h3-audio]"));
     const canvases = Array.from(gridEl.querySelectorAll("[data-h3-wave]"));
     let audibleIdx = -1;
+    let h3InView = false;
+    let waveRaf = 0;
 
     function setAudible(idx) {
       audibleIdx = audibleIdx === idx ? -1 : idx;
       videos.forEach((v, i) => {
         v.muted = i !== audibleIdx;
-        if (i === audibleIdx) v.play().catch(() => {});
+        if (i === audibleIdx) {
+          hydrateLazyVideo(v);
+          v.play().catch(() => {});
+        }
       });
       audioBtns.forEach((b, i) => {
         const active = i === audibleIdx;
@@ -2297,7 +2376,7 @@
       });
     });
 
-    function drawWaveforms() {
+    function drawWaveformsOnce() {
       canvases.forEach((cv, idx) => {
         const ctx = cv.getContext("2d");
         const bars = DATA.h3.models[idx].waveform;
@@ -2326,11 +2405,25 @@
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(px, 2); ctx.lineTo(px, H - 2); ctx.stroke();
       });
-      requestAnimationFrame(drawWaveforms);
     }
 
-    videos.forEach(v => v.play().catch(() => {}));
-    requestAnimationFrame(drawWaveforms);
+    function tickWaveforms() {
+      waveRaf = 0;
+      if (!h3InView) return;
+      drawWaveformsOnce();
+      waveRaf = requestAnimationFrame(tickWaveforms);
+    }
+
+    drawWaveformsOnce();
+    observeVideoGrid(gridEl, visible => {
+      h3InView = visible;
+      if (visible && !waveRaf) {
+        waveRaf = requestAnimationFrame(tickWaveforms);
+      } else if (!visible && waveRaf) {
+        cancelAnimationFrame(waveRaf);
+        waveRaf = 0;
+      }
+    });
   }
 
   /* ------------------------------------------------------------------------

@@ -10,19 +10,21 @@
   <meta property="og:url" content="https://zhenglin-cheng.com/diffusion_pond/">
   <meta property="og:title" content="DiffusionPOND — Scalable and Online Reinforcement Learning for Few-step Diffusion Models">
   <meta property="og:description" content="Teacher-free, black-box online reinforcement learning for few-step diffusion and flow models via positive–negative distribution matching.">
-  <meta property="og:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.png">
+  <meta property="og:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DiffusionPOND — Scalable and Online RL for Few-step Diffusion Models">
   <meta name="twitter:description" content="No pretrained teacher, no reward gradients, no policy likelihoods — one positive–negative distribution-matching loss directly on few-step generators.">
-  <meta name="twitter:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.png">
+  <meta name="twitter:image" content="https://zhenglin-cheng.com/diffusion_pond/assets/img/promo_poster_blueprint_v2.jpg">
 
-  <!-- Single unified sans family (Inter) + JetBrains Mono strictly for code & BibTeX -->
+  <!-- Prioritize Hero poster paint immediately; keep external Google Fonts non-render-blocking -->
+  <link rel="preload" as="image" href="assets/img/promo_poster_blueprint_v2.jpg" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet"></noscript>
   <link rel="icon" type="image/png" href="assets/img/favicon.png?v=20261202zs">
   <link rel="apple-touch-icon" href="assets/img/favicon.png?v=20261202zs">
-  <link rel="stylesheet" href="styles.css?v=20261202zw">
+  <link rel="stylesheet" href="styles.css?v=20261202zx">
 </head>
 <body>
 
@@ -156,9 +158,7 @@
             <div class="cinema-main is-promo-mode" id="cinemaMain" aria-label="Featured DiffusionPOND 3:33 film and rollout showcase">
               <!-- Layer A: 3:33 Narrated Overview Film (Default Primary Stage) -->
               <div class="cinema-promo-stage" id="cinemaPromoStage">
-                <video id="cinemaPromoVid" playsinline preload="metadata" poster="assets/img/promo_poster_blueprint_v2.png">
-                  <source src="assets/video/promo_blueprint_v2.mp4" type="video/mp4">
-                </video>
+                <video id="cinemaPromoVid" playsinline preload="none" poster="assets/img/promo_poster_blueprint_v2.jpg" data-src="assets/video/promo_blueprint_v2.mp4"></video>
                 <div class="cinema-promo-cover" id="cinemaPromoCover" role="button" tabindex="0" aria-label="Play 3:33 DiffusionPOND overview film">
                   <span class="cinema-promo-cta">
                     <span class="cinema-promo-cta__icon" aria-hidden="true">
@@ -207,7 +207,7 @@
                   <div class="cinema-feed__col">
                     <div class="cinema-feed__track">
                       <button type="button" class="mosaic-tile" data-cinema-key="tokyo">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene1_ours.jpg" data-src="assets/video/wan14b/scene1_ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene1_ours.jpg" data-src="assets/video/thumbs/tokyo.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-14B · Tokyo Night Street</span>
@@ -215,7 +215,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="candle">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene0_ours.jpg" data-src="assets/video/wan14b/scene0_ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene0_ours.jpg" data-src="assets/video/thumbs/candle.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-14B · Candle Monster</span>
@@ -223,7 +223,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="rio">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene2_ours.jpg" data-src="assets/video/wan14b/scene2_ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan14b/scene2_ours.jpg" data-src="assets/video/thumbs/rio.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-14B · Rio Astronaut</span>
@@ -231,7 +231,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="spring">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/05-spring-painting/ours.jpg" data-src="assets/video/wan13b/05-spring-painting/ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/05-spring-painting/ours.jpg" data-src="assets/video/thumbs/spring.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-1.3B · Spring Painting</span>
@@ -244,7 +244,7 @@
                   <div class="cinema-feed__col">
                     <div class="cinema-feed__track">
                       <button type="button" class="mosaic-tile" data-cinema-key="h3">
-                        <video loop muted playsinline preload="none" poster="assets/video/h3/ours.jpg" data-src="assets/video/h3/ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/h3/ours.jpg" data-src="assets/video/thumbs/h3.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">MiniMax-H3 33B · Autumn Kayak</span>
@@ -252,7 +252,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="cat">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/11-garden-cat/ours.jpg" data-src="assets/video/wan13b/11-garden-cat/ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/11-garden-cat/ours.jpg" data-src="assets/video/thumbs/cat.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-1.3B · Garden Cat</span>
@@ -260,7 +260,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="horse">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/10-desert-horse/ours.jpg" data-src="assets/video/wan13b/10-desert-horse/ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/10-desert-horse/ours.jpg" data-src="assets/video/thumbs/horse.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-1.3B · Desert Horse</span>
@@ -268,7 +268,7 @@
                       </button>
 
                       <button type="button" class="mosaic-tile" data-cinema-key="skating">
-                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/14-speed-skating/ours.jpg" data-src="assets/video/wan13b/14-speed-skating/ours.mp4"></video>
+                        <video loop muted playsinline preload="none" poster="assets/video/wan13b/14-speed-skating/ours.jpg" data-src="assets/video/thumbs/skating.mp4"></video>
                         <div class="mosaic-tile__grad"></div>
                         <div class="mosaic-tile__info">
                           <span class="mosaic-tile__title">Wan2.1-1.3B · Speed Skating</span>
@@ -501,7 +501,7 @@
 
           <figure class="method-figure">
             <div class="method-figure__frame">
-              <img src="assets/img/pond_method.png" alt="DiffusionPOND positive-negative distribution matching overview showing EMA reference rollouts, black-box reward ranking, matchable distributions, and attraction-contrast score decomposition.">
+              <img src="assets/img/pond_method.png" loading="lazy" decoding="async" alt="DiffusionPOND positive-negative distribution matching overview showing EMA reference rollouts, black-box reward ranking, matchable distributions, and attraction-contrast score decomposition.">
             </div>
             <figcaption class="caption">
               <strong>Figure 1. DiffusionPOND: positive–negative distribution matching.</strong> Black-box rewards rank evolving EMA rollouts into positive (<span class="math"><span class="gr">π</span><sup>+</sup></span>) and negative (<span class="math"><span class="gr">π</span><sup>−</sup></span>) distributions, and dual score critics match the online–negative mixture (<span class="math"><span class="gr">π</span><sub><span class="op">mix</span></sub></span>) to the positive target for combined attraction and contrast.
@@ -772,7 +772,7 @@
               </button>
               <div class="accordion-body">
                 <div class="meme-split">
-                  <img src="assets/img/labeled_meme.png" alt="Carrot-on-a-stick intuition diagram mapping current distribution, better distribution, and gradient">
+                  <img src="assets/img/labeled_meme.jpg" loading="lazy" decoding="async" alt="Carrot-on-a-stick intuition diagram mapping current distribution, better distribution, and gradient">
                   <p class="prose" style="font-size: 0.96rem;">
                     Rather than anchoring training to a static pretrained teacher, DiffusionPOND ties the matching target directly to the evolving policy. As each update lifts policy quality, the next EMA rollout batch shifts <span class="math"><span class="gr">π</span><sup>+</sup></span> further ahead of <span class="math"><span class="gr">π</span><sub><span class="gr">θ</span></sub></span>—like a self-moving carrot on a stick—while leaving low-reward outputs behind as contrastive repulsion <span class="math"><span class="gr">π</span><sup>−</sup></span>.
                   </p>
@@ -1408,15 +1408,13 @@
         <button type="button" class="film-modal__close" id="closeFilmModal">Close (Esc)</button>
       </div>
       <div class="film-modal__video">
-        <video id="promoVideo" controls preload="metadata" playsinline poster="assets/img/promo_poster_blueprint_v2.png">
-          <source src="assets/video/promo_blueprint_v2.mp4" type="video/mp4">
-        </video>
+        <video id="promoVideo" controls preload="none" playsinline poster="assets/img/promo_poster_blueprint_v2.jpg" data-src="assets/video/promo_blueprint_v2.mp4"></video>
       </div>
     </div>
   </div>
 
-  <script src="data.js?v=20261202zw"></script>
-  <script src="data_2d.js?v=20261202zw"></script>
-  <script src="app.js?v=20261202zw"></script>
+  <script src="data.js?v=20261202zx"></script>
+  <script src="data_2d.js?v=20261202zx"></script>
+  <script src="app.js?v=20261202zx"></script>
 </body>
 </html>
